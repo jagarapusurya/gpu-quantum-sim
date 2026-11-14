@@ -1,0 +1,10 @@
+# Tested on Python 3.12.3. On a CUDA 12 machine (e.g. Colab T4) install the CUDA 12 build explicitly:
+#   pip install cuda-quantum-cu12==0.16.0.post1
+cudaq==0.16.0.post1
+numpy==2.5.4
+scipy==1.18.1
+matplotlib==3.11.2
+pyscf==2.15.0
+openfermion==1.8.1
+openfermionpyscf==0.5
+pytest==9.2.0

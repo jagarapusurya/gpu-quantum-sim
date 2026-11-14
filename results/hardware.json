@@ -1,0 +1,12 @@
+{
+  "cpu": "Intel(R) Xeon(R) CPU @ 2.00GHz",
+  "cpu_threads": 2,
+  "ram_available_gb": 11.1,
+  "gpu": "Tesla T4",
+  "gpu_vram_gb": 15.0,
+  "gpu_driver": "580.82.07",
+  "gpu_count": 1,
+  "python": "3.13.16",
+  "cudaq_version": "CUDA-Q Version 0.16.0 (https://github.com/NVIDIA/cuda-quantum 62fce8b862302158e0119c65e3ce57538f3af048)",
+  "gpu_run": true
+}

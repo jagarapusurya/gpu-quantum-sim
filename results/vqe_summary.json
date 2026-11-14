@@ -1,0 +1,18 @@
+{
+  "n_pauli_terms": 15,
+  "n_points": 45,
+  "method": "COBYLA",
+  "convergence_R": 0.735,
+  "convergence_E_vqe": -1.1373060357533937,
+  "convergence_E_fci": -1.1373060357533995,
+  "convergence_error_mHa": 5.773159728050814e-12,
+  "convergence_evals": 90,
+  "max_abs_error_mHa": 5.943989744849887e-08,
+  "equilibrium_R_interpolated": 0.73483,
+  "equilibrium_E_interpolated": -1.1373068767190304,
+  "grid_min_R": 0.75,
+  "grid_min_E": -1.1371170673457234,
+  "all_within_chemical_accuracy": true,
+  "cudaq_version": "CUDA-Q Version 0.16.0 (https://github.com/NVIDIA/cuda-quantum 62fce8b862302158e0119c65e3ce57538f3af048)",
+  "target": "qpp-cpu"
+}
