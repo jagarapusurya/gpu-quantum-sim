@@ -25,7 +25,8 @@ def test_readme_without_gpu_makes_no_speedup_claim(tmp_path):
     assert "× faster" not in text
 
 
-def test_readme_with_gpu_reports_speedup(tmp_path):
+def test_readme_with_gpu_contextualizes_legacy_ratio(tmp_path):
     _write_results(tmp_path, with_gpu=True)
     text = mr.render(tmp_path)
-    assert "8.0× speedup over CPU at n=21" in text
+    assert "legacy CPU/GPU median runtime ratio was 8.0×" in text
+    assert "speedup over CPU" not in text

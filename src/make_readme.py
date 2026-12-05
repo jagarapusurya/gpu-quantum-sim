@@ -23,10 +23,6 @@ from src.ghz_benchmark import BenchRow, read_csv, speedup_table  # noqa: E402
 from src.h2_vqe import CHEMICAL_ACCURACY_MHA, PESPoint, read_pes_csv  # noqa: E402
 
 
-def _fmt_time(seconds: float) -> str:
-    return f"{seconds * 1e3:.1f} ms" if seconds < 1 else f"{seconds:.1f} s"
-
-
 def ghz_headlines(rows: list[BenchRow]) -> dict:
     """Headline numbers from the GHZ benchmark rows."""
     cpu = [r for r in rows if r.target == "qpp-cpu"]
@@ -37,12 +33,11 @@ def ghz_headlines(rows: list[BenchRow]) -> dict:
         "max_n_cpu": max((r.n for r in cpu), default=None),
         "max_n_gpu": max((r.n for r in gpu), default=None),
         "has_gpu": bool(gpu),
-        "speedup_n": None, "speedup": None, "peak_speedup": None, "peak_speedup_n": None,
+        "speedup_n": None, "speedup": None,
     }
     if table:
         n_last, s_last = table[-1]
-        n_peak, s_peak = max(table, key=lambda t: t[1])
-        out.update(speedup_n=n_last, speedup=s_last, peak_speedup=s_peak, peak_speedup_n=n_peak)
+        out.update(speedup_n=n_last, speedup=s_last)
     return out
 
 
@@ -66,9 +61,9 @@ def resume_bullet(g: dict, v: dict) -> str:
     vqe_part = (f"VQE with a UCCSD ansatz reproduces the H₂ potential energy curve ({v['n_points']} bond lengths) "
                 f"within {v['max_err_mHa']:.1e} mHa of exact FCI "
                 f"({'inside' if v['all_chem_acc'] else 'NOT inside'} the 1.6 mHa chemical-accuracy threshold).")
-    if g["has_gpu"] and g["speedup"] is not None:
-        return (f"GPU-accelerated statevector simulation up to {g['max_n_gpu']} qubits with NVIDIA CUDA-Q/cuStateVec "
-                f"({g['speedup']:.1f}× speedup over CPU at n={g['speedup_n']}); {vqe_part}")
+    if g["has_gpu"]:
+        return (f"Built a CUDA-Q statevector benchmark that simulated GHZ circuits up to "
+                f"{g['max_n_gpu']} qubits on an NVIDIA GPU and validated a molecular VQE pipeline. {vqe_part}")
     return (f"Built a CUDA-Q GHZ statevector benchmark (CPU baseline measured up to {g['max_n_cpu']} qubits; "
             f"GPU path implemented but not yet measured: no GPU speedup claimed); {vqe_part}")
 
@@ -84,11 +79,9 @@ def render(results_dir: Path) -> str:
     rel = results_dir.as_posix()
     has_speedup_plot = (results_dir / "ghz_speedup.png").exists()
 
-    if g["has_gpu"] and g["speedup"] is not None:
-        gpu_sentence = (f"On the GPU, the GHZ benchmark reaches {g['max_n_gpu']} qubits and is "
-                        f"{g['speedup']:.1f}× faster than the CPU at n={g['speedup_n']} "
-                        f"(peak {g['peak_speedup']:.1f}× at n={g['peak_speedup_n']}).")
-        speed_row = f"| GPU speedup at largest common n (n={g['speedup_n']}) | {g['speedup']:.1f}× |"
+    if g["has_gpu"]:
+        gpu_sentence = f"The GPU run reached {g['max_n_gpu']} qubits."
+        speed_row = ""
     else:
         gpu_sentence = ("**The GPU benchmark has not been measured yet**: the results in this repo were produced on a "
                         "machine without an NVIDIA GPU. Run `make ghz` on a GPU machine or open "
@@ -99,7 +92,7 @@ def render(results_dir: Path) -> str:
     summary_par = (
         f"This repository benchmarks statevector simulation of GHZ circuits with NVIDIA CUDA-Q on CPU (`qpp-cpu`) and GPU "
         f"(`nvidia`), and runs VQE with a UCCSD ansatz on H₂/STO-3G to trace its potential energy curve against exact FCI. "
-        f"The largest simulation in the committed results is {g['max_n_any']} qubits. {gpu_sentence} Across "
+        f"{gpu_sentence} Across "
         f"{v['n_points']} bond lengths ({v['r_min']:.2f}–{v['r_max']:.2f} Å) the maximum VQE error against FCI is "
         f"{v['max_err_mHa']:.2e} mHa, "
         f"{'well within' if v['all_chem_acc'] else 'NOT within'} chemical accuracy (1.6 mHa)."
@@ -117,11 +110,17 @@ def render(results_dir: Path) -> str:
 
     cpu_note = ""
     if g["max_n_cpu"] is not None:
-        cpu_note = (f"CPU sweep reached n={g['max_n_cpu']}; larger sizes were skipped by the memory estimator or "
-                    f"`--max-qubits`/`--max-point-seconds`, not because they fail.")
+        cpu_note = f"The largest measured CPU circuit was n={g['max_n_cpu']}."
 
-    speed_block = (f"![GPU speedup]({rel}/ghz_speedup.png)\n" if has_speedup_plot
-                   else "_Speedup plot appears once both CPU and GPU data exist._\n")
+    ratio_note = ""
+    if g["speedup"] is not None:
+        ratio_note = (f"At n={g['speedup_n']}, the legacy CPU/GPU median runtime ratio was "
+                      f"{g['speedup']:,.1f}× for these specific configurations. "
+                      "Precision, backend and compute resources differ. Use the controlled benchmark "
+                      "for same-precision comparisons.")
+    speed_block = (f" and [legacy configuration ratio plot]({rel}/ghz_speedup.png)" if has_speedup_plot else "")
+    if speed_row:
+        speed_row += "\n"
 
     return f"""# gpu-quantum-sim
 
@@ -130,8 +129,7 @@ def render(results_dir: Path) -> str:
 | Headline | Value |
 |---|---|
 | Max qubits simulated (GHZ, any target) | {g['max_n_any']} |
-{speed_row}
-| Max VQE error vs FCI over the sweep | {v['max_err_mHa']:.2e} mHa |
+{speed_row}| Max VQE error vs FCI over the sweep | {v['max_err_mHa']:.2e} mHa |
 | VQE equilibrium (spline over the {v['n_points']}-point grid) | R ≈ {v['r_eq']:.3f} Å, E ≈ {v['e_min']:.6f} Ha |
 | VQE energy at R = 0.735 Å | {v['conv_e']:.8f} Ha (FCI {v['conv_fci']:.8f} Ha) |
 
@@ -139,11 +137,11 @@ def render(results_dir: Path) -> str:
 
 ### GHZ simulation: CPU vs GPU
 ![GHZ runtime]({rel}/ghz_benchmark.png)
-{speed_block}
 Median of 5 timed runs after 1 warm-up; error bars are one standard deviation. The CPU target (`qpp-cpu`) runs in
-double precision (complex128) and the GPU target (`nvidia`) in single precision (complex64), so the comparison is
-"each target's default fast path", not identical numerics. {cpu_note}
-Raw data: [`{rel}/ghz_benchmark.csv`]({rel}/ghz_benchmark.csv).
+double precision (complex128) and the GPU target (`nvidia`) in single precision (complex64). {cpu_note}
+
+{ratio_note}
+[Raw GHZ data]({rel}/ghz_benchmark.csv){speed_block}
 
 ### H₂ VQE (UCCSD, STO-3G, Jordan-Wigner, 4 qubits, {v['n_terms']} Pauli terms)
 ![VQE convergence]({rel}/vqe_convergence.png)
@@ -156,9 +154,8 @@ above (the 0.05 Å grid does not contain 0.735 Å exactly). Raw data: [`{rel}/h2
 
 ## Why this is hard
 An n-qubit state needs 2ⁿ complex amplitudes, so memory doubles with every added qubit: 30 qubits is 8 GiB in
-complex64 and 16 GiB in complex128, and 40 qubits would already need terabytes. Every gate also touches every
-amplitude, so runtime grows exponentially too. GPUs help because the update of each amplitude pair is independent and
-the workload is bound by memory bandwidth, which is where GPUs are strong. The benchmark estimates `2ⁿ × bytes` before
+complex64 and 16 GiB in complex128. Dense gate updates stream through the statevector, and independent amplitude
+updates can benefit from GPU parallelism and memory bandwidth. The benchmark estimates `2ⁿ × bytes` before
 each run (with 25% headroom) and skips sizes that do not fit rather than crashing.
 
 ## How VQE works
@@ -175,7 +172,7 @@ each run (with 25% headroom) and skips sizes that do not fit rather than crashin
 
 ## Reproduce
 ```bash
-pip install -r requirements.txt     # on CUDA 12 machines: pip install cuda-quantum-cu12==0.16.0.post1 first
+make install                        # CUDA 12 wheel by default. Set CUDA_WHEEL=cuda-quantum-cu13 for CUDA 13.
 make test                           # pytest suite
 make quick                          # reduced run, < 2 minutes on CPU, writes results/quick/
 make all                            # install, tests, both experiments, plots, this README
@@ -183,6 +180,10 @@ make all                            # install, tests, both experiments, plots, t
 Scripts: `python src/ghz_benchmark.py --help`, `python src/h2_vqe.py --help`. On a GPU machine the `nvidia` target is
 detected automatically; without one it is skipped with a message and every other artifact is still produced. For a
 free GPU, use `notebooks/colab_quickstart.ipynb` (Colab T4).
+
+## Controlled benchmarks and active-space VQE
+
+See [experiment commands and measurement definitions](EXPERIMENTS.md).
 
 ## Limitations
 - This is **classical simulation** of quantum circuits; it says nothing about quantum hardware advantage.

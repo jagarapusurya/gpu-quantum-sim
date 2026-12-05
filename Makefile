@@ -1,9 +1,10 @@
 PY ?= python
+CUDA_WHEEL ?= cuda-quantum-cu12
 
-.PHONY: install test ghz vqe report all quick clean
+.PHONY: install test ghz vqe report all quick clean controlled active-space
 
 install:
-	$(PY) -m pip install -r requirements.txt
+	$(PY) -m pip install $(CUDA_WHEEL)==0.16.0.post1 -r requirements.txt
 
 test:
 	$(PY) -m pytest -q tests
@@ -13,6 +14,12 @@ ghz:
 
 vqe:
 	$(PY) src/h2_vqe.py $(VQE_ARGS)
+
+controlled:
+	$(PY) -m src.circuit_benchmark $(BENCH_ARGS)
+
+active-space:
+	$(PY) -m src.active_space_vqe $(ACTIVE_ARGS)
 
 report:
 	$(PY) src/make_readme.py

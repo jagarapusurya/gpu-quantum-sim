@@ -1,6 +1,5 @@
-# Tested on Python 3.12.3. On a CUDA 12 machine (e.g. Colab T4) install the CUDA 12 build explicitly:
-#   pip install cuda-quantum-cu12==0.16.0.post1
-cudaq==0.16.0.post1
+# Install the CUDA-Q wheel matching the runtime first. See the README.
+qsimcirq==0.22.1
 numpy==2.5.4
 scipy==1.18.1
 matplotlib==3.11.2
